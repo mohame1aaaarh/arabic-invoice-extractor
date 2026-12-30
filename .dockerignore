@@ -1,0 +1,7 @@
+data/raw
+data/pdf
+data/images
+models/tessdata
+eval/results/*.jsonl
+**/__pycache__
+.git

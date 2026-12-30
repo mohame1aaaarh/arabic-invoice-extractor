@@ -1,0 +1,10 @@
+{
+  "vlm": {
+    "whole_invoice": 0.75,
+    "total": 0.9,
+    "subtotal": 0.85,
+    "invoice_number": 0.95,
+    "date": 0.9,
+    "item_amounts": 0.83
+  }
+}

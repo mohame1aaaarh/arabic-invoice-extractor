@@ -1,0 +1,18 @@
+# One command: docker compose up --build
+# Only GEMINI_API_KEY (or a different provider's key) is required.
+services:
+  invoice-api:
+    build: .
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      EXTRACT_PROVIDER: ${EXTRACT_PROVIDER:-gemini:gemini-flash-lite-latest}
+      EXTRACT_CONFIG: ${EXTRACT_CONFIG:-vlm_2pass}
+      REVIEW_THRESHOLD: ${REVIEW_THRESHOLD:-0.75}
+      JOB_WORKERS: ${JOB_WORKERS:-2}
+    volumes:
+      - invoice-data:/data
+    restart: unless-stopped
+volumes:
+  invoice-data:
