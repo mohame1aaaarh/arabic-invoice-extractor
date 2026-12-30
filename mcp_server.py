@@ -25,13 +25,25 @@ TOOLS = [{
             "filename": {"type": "string", "description": "Filename with extension, when using content_base64"},
         },
     },
+}, {
+    "name": "extract_batch",
+    "description": "Extract many Arabic invoices at once and return one combined table: per-invoice status, "
+                   "totals and how many fields need a human check. Uncertain invoices are listed first.",
+    "inputSchema": {
+        "type": "object",
+        "properties": {
+            "file_paths": {"type": "array", "items": {"type": "string"},
+                           "description": "Paths to PDF/JPG/PNG files on this machine"},
+        },
+        "required": ["file_paths"],
+    },
 }]
 
 
 def _local_extract(path):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from extract.pipeline import extract
-    rec = extract(path, os.environ.get("EXTRACT_CONFIG", "vlm_2pass"),
+    rec = extract(path, os.environ.get("EXTRACT_CONFIG", "vlm"),
                   doc_id=os.path.basename(path).split(".")[0])
     rec["schema_version"] = SCHEMA_VERSION
     rec["meta"] = {"provider": rec["provider"], "mode": rec["config"], "latency_s": rec["latency_s"],
@@ -52,7 +64,41 @@ def _http_extract(path):
         return json.loads(r.read())
 
 
+def _http_batch(paths):
+    import time
+    boundary = "----mcpbatch"
+    body = b""
+    for p in paths:
+        with open(p, "rb") as f:
+            body += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"files\"; filename=\"{os.path.basename(p)}\"\r\n"
+                     f"Content-Type: application/octet-stream\r\n\r\n").encode() + f.read() + b"\r\n"
+    body += f"--{boundary}--\r\n".encode()
+    req = urllib.request.Request(f"{HTTP_URL}/v1/batches", data=body, method="POST",
+                                 headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    with urllib.request.urlopen(req, timeout=300) as r:
+        bid = json.loads(r.read())["batch_id"]
+    for _ in range(600):
+        with urllib.request.urlopen(f"{HTTP_URL}/v1/batches/{bid}", timeout=60) as r:
+            b = json.loads(r.read())
+        if b["status"] == "done": return b
+        time.sleep(2)
+    return b
+
+
 def call_tool(name, args):
+    if name == "extract_batch":
+        paths = args.get("file_paths") or []
+        if not paths: raise ValueError("file_paths is required")
+        if LOCAL:
+            raise ValueError("batch mode needs the service: set MCP_HTTP_URL and drop MCP_LOCAL")
+        b = _http_batch(paths)
+        summary = [{"file": i["filename"], "status": i["status"],
+                    "total": (i["result"] or {}).get("fields", {}).get("total"),
+                    "review": (i["result"] or {}).get("review", []),
+                    "review_count": i["review_count"] or 0} for i in b["items"]]
+        return {"content": [{"type": "text", "text": json.dumps(
+            {"batch_id": b["id"], "total": b["total"], "done": b["done"], "invoices": summary},
+            ensure_ascii=False, indent=2)}], "isError": False}
     if name != "extract_invoice":
         raise ValueError(f"unknown tool {name}")
     tmp = None

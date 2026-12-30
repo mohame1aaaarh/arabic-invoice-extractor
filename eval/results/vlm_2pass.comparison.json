@@ -1,0 +1,41 @@
+{
+  "n": 37,
+  "single": {
+    "invoice_number": 1.0,
+    "vendor": 0.973,
+    "date": 0.9189,
+    "currency": 1.0,
+    "subtotal": 0.8649,
+    "tax": 0.8649,
+    "total": 0.9189,
+    "tax_rate": 0.9459,
+    "item_count": 1.0,
+    "item_amounts": 0.8649,
+    "item_qty": 0.8649,
+    "item_descriptions": 0.7027,
+    "whole_invoice": 0.7838
+  },
+  "two_pass": {
+    "invoice_number": 1.0,
+    "vendor": 1.0,
+    "date": 0.9189,
+    "currency": 1.0,
+    "subtotal": 0.8649,
+    "tax": 0.8649,
+    "total": 0.8649,
+    "tax_rate": 0.973,
+    "item_count": 1.0,
+    "item_amounts": 0.8649,
+    "item_qty": 0.8649,
+    "item_descriptions": 0.7297,
+    "whole_invoice": 0.8108
+  },
+  "cost_single": 0.001536,
+  "cost_two_pass": 0.003128,
+  "by_class_two_pass": {
+    "clean": 1.0,
+    "photo": 1.0,
+    "scan": 0.3
+  },
+  "note": "same subset, run stopped by the free key's daily quota"
+}

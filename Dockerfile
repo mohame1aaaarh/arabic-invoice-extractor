@@ -5,7 +5,7 @@ ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     STORAGE_DIR=/data \
     EXTRACT_PROVIDER=gemini:gemini-flash-lite-latest \
-    EXTRACT_CONFIG=vlm_2pass
+    EXTRACT_CONFIG=vlm
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         tesseract-ocr tesseract-ocr-ara tesseract-ocr-eng \

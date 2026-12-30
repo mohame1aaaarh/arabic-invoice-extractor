@@ -50,3 +50,21 @@ def test_schema_is_published(client):
 def test_rejects_unsupported_type(client):
     r = client.post("/v1/extract", files={"file": ("a.txt", io.BytesIO(b"x"), "text/plain")})
     assert r.status_code == 400
+
+def test_batch_lifecycle(client):
+    files = [("files", (f"inv{i}.pdf", io.BytesIO(b"%PDF-1.4 fake"), "application/pdf")) for i in range(3)]
+    r = client.post("/v1/batches", files=files)
+    assert r.status_code == 202
+    bid = r.json()["batch_id"]
+    for _ in range(80):
+        b = client.get(f"/v1/batches/{bid}").json()
+        if b["status"] == "done": break
+    assert b["total"] == 3 and b["done"] == 3
+    assert all(i["status"] == "done" for i in b["items"])
+    csv_body = client.get(f"/v1/batches/{bid}/export.csv")
+    assert csv_body.status_code == 200 and "invoice_number" in csv_body.text
+    xlsx = client.get(f"/v1/batches/{bid}/export.xlsx")
+    assert xlsx.status_code == 200 and xlsx.content[:2] == b"PK"
+
+def test_batch_rejects_unknown_id(client):
+    assert client.get("/v1/batches/nope").status_code == 404

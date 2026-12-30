@@ -2,6 +2,7 @@
 import base64, json, os, time, urllib.request, urllib.error
 
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-flash-lite-latest")
+RETRIES = {"429": 0, "5xx": 0, "timeout": 0}   # measured, not guessed
 BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 KEY_FILE = os.environ.get("GEMINI_KEY_FILE", "/home/sandbox/.vault/google-ai-studio-gemini-api-5c50d5/password")
 
@@ -38,12 +39,15 @@ def generate(parts, schema=None, model=MODEL, temperature=0.0, timeout=120, retr
             body_txt = e.read()[:300]
             last = f"HTTP {code}: {body_txt}"
             if code == 429:
+                RETRIES["429"] += 1
                 time.sleep(min(8 * (2 ** attempt), 70)); continue
             if code in (500, 502, 503, 504):
+                RETRIES["5xx"] += 1
                 time.sleep(min(2 ** attempt, 20) + 0.5 * attempt); continue
             raise RuntimeError(f"gemini {model} {last}")
         except Exception as e:
             last = f"{type(e).__name__}: {e}"
+            RETRIES["timeout"] += 1
             time.sleep(min(2 ** attempt, 20)); continue
     raise RuntimeError(f"gemini {model} failed after {retries}: {last}")
 

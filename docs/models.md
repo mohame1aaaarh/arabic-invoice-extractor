@@ -10,6 +10,14 @@ model. Costs use the provider's published standard-tier prices in December 2026.
 |---|---|---|---|---|---|---|---|---|
 | `gemini:gemini-flash-lite-latest` | measured, 100 docs | **79%** | 93% | 89% | 87% | 65% | 16.5 s* | $0.0015 |
 | Tesseract `ara` text layer → same model (`config=ocr_text`) | measured, 90 docs | 1% | 16% | 46% | 27% | 4% | 30.5 s | $0.0015 |
+| Flash-Lite, two passes with agreement (`config=vlm_2pass`) | measured, 37 docs | 81% | 87% | 87% | 87% | 73% | 99.7 s* | $0.0031 |
+
+\* The two-pass row is a partial run: it stopped at 37 of 100 documents when the free
+key hit its daily quota, so compare it against single-pass on the same 37 documents
+(78.4% whole invoice, 91.9% total, 70.3% item text). Two passes bought +2.7 points of
+whole-invoice accuracy and cost double - and it made the `total` field worse (86.5% vs
+91.9%), which is why the shipped default is single pass (`EXTRACT_CONFIG=vlm`) and the
+two-pass mode stays available but off.
 
 \* p95 here is inflated by free-tier rate limiting: requests were throttled with
 HTTP 429 and retried. Single calls on an unthrottled key run 2-4 s.
@@ -29,7 +37,7 @@ HTTP 429 and retried. Single calls on an unthrottled key run 2-4 s.
 | situation | pick | why |
 |---|---|---|
 | clean digital PDFs, high volume | Flash-Lite, `config=vlm` | 100% whole-invoice on clean PDFs at $0.0015/doc |
-| phone photos | Flash-Lite, `config=vlm` | 94% whole-invoice on the photo class; second pass (`vlm_2pass`) doubles cost for a smaller gain |
+| phone photos | Flash-Lite, `config=vlm` | 94% whole-invoice on the photo class; the measured second pass costs double for +2.7 points and loses accuracy on the total |
 | bad scans / photocopies | Flash-Lite + human review of flagged fields | 42% whole-invoice: the numbers are still worth having, but the review list is the product here |
 | no cloud allowed | Nuqta (or any local OCR) via `config=ocr_text` + a local LLM | the interface is provider-agnostic; expect to spend the difference in hardware |
 | accuracy above all, budget secondary | a Pro-class model once billing is enabled | the adapter is one line: `EXTRACT_PROVIDER=gemini:gemini-pro-latest` |

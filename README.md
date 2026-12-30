@@ -54,7 +54,10 @@ Nothing in the pipeline knows which vendor answered.
    moved item text from 53% to 65% overall and 50% → 85% on clean PDFs, without a
    bigger model.
 6. **Two-pass agreement** (`config=vlm_2pass`) — read the document twice, second time
-   upscaled; agreement raises confidence, disagreement flags the field. Doubles cost.
+   upscaled; agreement raises confidence, disagreement flags the field. Measured on the
+   same 37 documents: whole-invoice 81.1% vs 78.4% single pass, item text 73.0% vs 70.3%,
+   but the `total` field got *worse* (86.5% vs 91.9%) and the cost doubled. It ships
+   available and off; the default is single pass.
 7. **Evaluation harness** — dataset generator, ground truth, scorer, per-class
    breakdown, CI gate. This is what makes the numbers above reproducible.
 
@@ -116,6 +119,34 @@ MCP_HTTP_URL=http://localhost:8000 python mcp_server.py     # speaks JSON-RPC ov
 
 **REST** — `POST /v1/extract` (sync), `POST /v1/jobs` (async + `webhook_url`),
 `GET /v1/jobs/{id}`. Multipart upload, PDF/JPG/PNG, 15 MB default.
+
+## Batches — the way it is actually used
+
+A shop or an accountant does not have one invoice, they have three hundred a month.
+`POST /v1/batches` takes many files at once and returns immediately:
+
+```bash
+curl -F "files=@a.pdf" -F "files=@b.jpg" -F "files=@c.pdf" http://localhost:8000/v1/batches
+curl http://localhost:8000/v1/batches/<batch_id>                 # progress + combined table
+curl -OJ http://localhost:8000/v1/batches/<batch_id>/export.xlsx # invoices sheet + line_items sheet
+curl -OJ http://localhost:8000/v1/batches/<batch_id>/export.csv
+```
+
+- **One table, sorted by risk**: one row per invoice with status (`done` / `error`),
+  invoice number, vendor, total, and how many fields need a human look. The invoices
+  with the most review flags sort to the top, so the operator starts where the risk is.
+- **Partial failure never sinks the batch**: one unreadable file becomes an `error` row.
+- **Resumable**: every finished item is committed to SQLite as it lands. A refresh,
+  a dropped connection or a service restart does not redo finished work;
+  `POST /v1/batches/{id}/resume` picks up what is left.
+- **Bounded pool**: `BATCH_WORKERS` (default 3) is the concurrency; it is config, not a
+  constant. The provider adapter retries 429/5xx with exponential backoff.
+
+Measured on this key: single-document latency 2-4 s when the key is not throttled, and
+the free AI Studio key throttles hard above roughly 3 concurrent requests — at 8 in
+flight, requests were answered with HTTP 429 and had to be retried, which is why the
+shipped default is 3 and not 16. Raise `BATCH_WORKERS` on a paid key; the pipeline
+does not change.
 
 ## Configuration
 
